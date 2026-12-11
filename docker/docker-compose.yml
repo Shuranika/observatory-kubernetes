@@ -1,0 +1,143 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: secretpassword
+    ports:
+      - "5432:5432"
+    volumes:
+      - ../infrastructure/init-dbs.sql:/docker-entrypoint-initdb.d/init-dbs.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  auth-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE_NAME: auth-service
+    environment:
+      PORT: 8001
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: auth_db
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: secretpassword
+      DATABASE_URL: postgres://postgres:secretpassword@postgres:5432/auth_db
+      JWT_SECRET: observatory_super_secret
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  telescope-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE_NAME: telescope-service
+    environment:
+      PORT: 8002
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: telescope_db
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: secretpassword
+      DATABASE_URL: postgres://postgres:secretpassword@postgres:5432/telescope_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  celestial-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE_NAME: celestial-service
+    environment:
+      PORT: 8003
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: celestial_db
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: secretpassword
+      DATABASE_URL: postgres://postgres:secretpassword@postgres:5432/celestial_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  weather-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE_NAME: weather-service
+    environment:
+      PORT: 8004
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: weather_db
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: secretpassword
+      DATABASE_URL: postgres://postgres:secretpassword@postgres:5432/weather_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  booking-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE_NAME: booking-service
+    environment:
+      PORT: 8005
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: booking_db
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: secretpassword
+      DATABASE_URL: postgres://postgres:secretpassword@postgres:5432/booking_db
+      AUTH_SERVICE_URL: http://auth-service:8001
+      TELESCOPE_SERVICE_URL: http://telescope-service:8002
+      CELESTIAL_SERVICE_URL: http://celestial-service:8003
+      WEATHER_SERVICE_URL: http://weather-service:8004
+      NOTIFICATION_SERVICE_URL: http://notification-service:8006
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  notification-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE_NAME: notification-service
+    environment:
+      PORT: 8006
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: notification_db
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: secretpassword
+      DATABASE_URL: postgres://postgres:secretpassword@postgres:5432/notification_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gateway:
+    build:
+      context: ..
+      dockerfile: docker/gateway.Dockerfile
+    ports:
+      - "8080:8080"
+    depends_on:
+      - auth-service
+      - telescope-service
+      - celestial-service
+      - weather-service
+      - booking-service
+      - notification-service
